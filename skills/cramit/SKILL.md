@@ -19,7 +19,7 @@ cramit은 강의 녹음을 로컬에서 전사하고, Claude 구독(`claude -p`)
 
 ```bash
 brew install pipx      # 없을 때만
-pipx install git+https://github.com/oofrog/cramit.git
+pipx install git+https://github.com/oofrog/cramit-cli.git
 ```
 
 Python 3.11 이상이 필요하다. 설치에 의존성(PyTorch 등) 내려받기가 몇 분 걸리고, 첫 실행 때 음성인식 모델(약 1.5GB)을 한 번 더 내려받는다.

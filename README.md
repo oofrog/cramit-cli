@@ -32,7 +32,7 @@ brew install pipx
 ```
 
 ```bash
-pipx install git+https://github.com/oofrog/cramit.git
+pipx install git+https://github.com/oofrog/cramit-cli.git
 ```
 
 설치 중에 의존성을 내려받느라 몇 분 걸리고, 첫 실행 때 음성인식 모델(약 1.5GB)을 한 번 더 내려받습니다.
@@ -72,11 +72,11 @@ Claude Code에서 터미널 명령 대신 말로 쓸 수 있는 스킬이 들어
 스킬 설치:
 
 ```bash
-git clone --depth 1 https://github.com/oofrog/cramit.git /tmp/cramit-src
+git clone --depth 1 https://github.com/oofrog/cramit-cli.git /tmp/cramit-src
 mkdir -p ~/.claude/skills && cp -R /tmp/cramit-src/skills/cramit ~/.claude/skills/
 ```
 
-스킬은 Claude Code(터미널의 `claude`, 데스크톱 앱의 Code 탭)에서만 동작합니다. 내 맥의 파일과 명령을 써야 해서 Claude 앱의 일반 채팅, claude.ai 웹, 휴대폰 앱에서는 쓸 수 없습니다. Claude Code를 쓰고 있다면 "https://github.com/oofrog/cramit 설치해 줘"라고만 해도 설치를 대신 해 줍니다.
+스킬은 Claude Code(터미널의 `claude`, 데스크톱 앱의 Code 탭)에서만 동작합니다. 내 맥의 파일과 명령을 써야 해서 Claude 앱의 일반 채팅, claude.ai 웹, 휴대폰 앱에서는 쓸 수 없습니다. Claude Code를 쓰고 있다면 "https://github.com/oofrog/cramit-cli 설치해 줘"라고만 해도 설치를 대신 해 줍니다.
 
 ## 라이선스
 

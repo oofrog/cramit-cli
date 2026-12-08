@@ -24,7 +24,7 @@ packages = ["cramit"]
 cramit = ["viewer.html"]
 
 [project.urls]
-Homepage = "https://github.com/oofrog/cramit"
+Homepage = "https://github.com/oofrog/cramit-cli"
 
 [project.scripts]
 cramit = "cramit.cli:main"
