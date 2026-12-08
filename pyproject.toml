@@ -1,0 +1,30 @@
+[project]
+name = "cramit"
+version = "0.0.1"
+description = "강의 녹음을 강의자료 페이지별 전사본으로 나눠 보여 주는 CLI"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "imageio-ffmpeg",
+    "mlx-whisper",
+    "pypdf",
+    "silero-vad",
+]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["cramit"]
+
+[tool.setuptools.package-data]
+cramit = ["viewer.html"]
+
+[project.urls]
+Homepage = "https://github.com/oofrog/cramit"
+
+[project.scripts]
+cramit = "cramit.cli:main"

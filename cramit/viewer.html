@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cramit</title>
+<style>
+:root {
+  --bg: #ffffff;
+  --text: rgb(55, 53, 47);
+  --muted: rgba(55, 53, 47, 0.5);
+  --faint: rgba(55, 53, 47, 0.09);
+  --hover: rgba(55, 53, 47, 0.06);
+  --now: rgba(35, 131, 226, 0.16);
+  --accent: rgb(35, 131, 226);
+  --shadow: rgba(15, 15, 15, 0.05) 0 0 0 1px, rgba(15, 15, 15, 0.1) 0 3px 6px, rgba(15, 15, 15, 0.2) 0 9px 24px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191919;
+    --text: rgba(255, 255, 255, 0.81);
+    --muted: rgba(255, 255, 255, 0.45);
+    --faint: rgba(255, 255, 255, 0.09);
+    --hover: rgba(255, 255, 255, 0.055);
+    --now: rgba(35, 131, 226, 0.3);
+    --shadow: rgba(0, 0, 0, 0.3) 0 0 0 1px, rgba(0, 0, 0, 0.4) 0 3px 6px, rgba(0, 0, 0, 0.5) 0 9px 24px;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "Apple SD Gothic Neo", "Apple Color Emoji", Arial, sans-serif;
+  font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+main { padding: 80px 96px 160px; }
+.page { max-width: 708px; margin: 0 auto; }
+h1 { font-size: 40px; line-height: 1.2; font-weight: 700; margin: 0 0 8px; word-break: keep-all; }
+.meta { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+
+section { scroll-margin-top: 24px; }
+h2 {
+  position: relative; font-size: 1.5em; line-height: 1.3; font-weight: 600; margin: 2em 0 2px;
+  display: flex; gap: 10px; align-items: baseline;
+}
+h2 .num { color: var(--muted); font-weight: 500; font-size: 0.8em; white-space: nowrap; }
+h2 .grip {
+  position: absolute; left: -26px; top: calc((1.3em - 24px) / 2); width: 20px; height: 24px;
+  display: grid; place-items: center; border-radius: 4px; color: var(--muted);
+  opacity: 0; transition: opacity 0.1s; cursor: grab; touch-action: none;
+}
+h2 .grip svg { width: 10px; height: 16px; fill: currentColor; }
+h2.drag:hover .grip, h2.lifted .grip { opacity: 1; }
+h2 .grip:hover { background: var(--hover); }
+h2.lifted { opacity: 0.4; }
+body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
+section.outside h2 { color: var(--muted); }
+h2 .num, h2 .name { cursor: text; border-radius: 4px; }
+h2 .num:hover, h2 .name:hover { background: var(--hover); }
+h2 input {
+  font: inherit; font-size: 0.8em; font-weight: 500; color: var(--text); width: 6em; padding: 0 2px;
+  border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; background: none; outline: none;
+}
+h2 input::placeholder { color: var(--muted); }
+h2 .hint { color: var(--muted); font-size: 14px; font-weight: 400; }
+h2 input.title { flex: 1; min-width: 0; font-size: 1em; font-weight: 600; padding: 0; }
+.sub { display: flex; gap: 4px; align-items: center; margin: 0 0 8px -4px; }
+.span, .fix, .meta button {
+  color: var(--muted); font-size: 14px; border-radius: 4px; padding: 0 4px;
+}
+.span:hover, .fix:hover, .meta button:hover { background: var(--hover); color: var(--text); }
+.fix.failed { color: rgb(212, 76, 71); }
+.fix.busy { cursor: progress; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.4; } }
+.meta button { margin-left: 4px; }
+
+.line {
+  position: relative; margin: 1px 0; padding: 3px 4px; margin-left: -4px; border-radius: 4px;
+  word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; transition: background 0.1s;
+}
+.line:hover { background: var(--hover); }
+.line.now { background: var(--now); }
+.line .t {
+  position: absolute; left: -92px; top: 6px; width: 56px; text-align: right;
+  color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums;
+  opacity: 0; transition: opacity 0.1s;
+}
+.line:hover .t { opacity: 1; }
+.line .add {
+  position: absolute; left: -30px; top: 4px; width: 24px; height: 24px; padding: 0; border-radius: 4px;
+  display: grid; place-items: center; color: var(--muted); opacity: 0;
+}
+.line:hover .add { opacity: 1; }
+.line .add:hover { background: var(--hover); color: var(--text); }
+.line .add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+
+#drop {
+  position: fixed; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; display: none; z-index: 10;
+}
+#drop span {
+  position: absolute; right: 0; bottom: 6px; background: var(--accent); color: #fff; font-size: 12px;
+  padding: 1px 8px; border-radius: 4px; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+#menu {
+  position: absolute; z-index: 20; display: flex; flex-direction: column; min-width: 120px; padding: 4px;
+  background: var(--bg); box-shadow: var(--shadow); border-radius: 6px; font-size: 14px;
+}
+#menu button { display: flex; align-items: center; gap: 10px; text-align: left; padding: 5px 10px 5px 8px; border-radius: 4px; }
+#menu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#menu button:hover { background: var(--hover); }
+#menu .danger:hover { color: rgb(212, 76, 71); }
+#toast {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: var(--bg); box-shadow: var(--shadow);
+  border-radius: 8px; padding: 6px 14px; font-size: 14px; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 10;
+}
+#toast.show { opacity: 1; }
+
+#player {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  width: min(708px, calc(100% - 192px)); background: var(--bg); box-shadow: var(--shadow);
+  border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 12px; font-size: 14px;
+}
+#play { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+#play:hover, #speed:hover { background: var(--hover); }
+#play svg { width: 16px; height: 16px; fill: currentColor; }
+#time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#seek { flex: 1; accent-color: var(--accent); min-width: 0; }
+#speed { border-radius: 6px; padding: 2px 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+#minitoc { position: fixed; top: 96px; right: 20px; z-index: 5; }
+#minitoc .dashes { display: flex; flex-direction: column; align-items: flex-end; gap: 9px; padding: 8px 0 8px 12px; }
+#minitoc .dashes span { display: block; width: 14px; height: 2px; border-radius: 1px; background: var(--muted); opacity: 0.5; }
+#minitoc .dashes span.active { width: 20px; opacity: 1; background: var(--text); }
+#minitoc .panel {
+  display: none; position: absolute; z-index: 1; top: 0; right: 0; width: 260px; max-height: calc(100vh - 200px); overflow-y: auto;
+  background: var(--bg); box-shadow: var(--shadow); border-radius: 8px; padding: 6px; font-size: 14px;
+}
+#minitoc:hover .panel { display: block; }
+#minitoc .panel a {
+  display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; border-radius: 6px;
+  color: inherit; text-decoration: none; line-height: 1.4;
+}
+#minitoc .panel a:hover { background: var(--hover); }
+#minitoc .panel a.active { background: var(--faint); font-weight: 500; }
+#minitoc .panel .num { color: var(--muted); white-space: nowrap; }
+#minitoc .panel .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  #minitoc { display: none; }
+  main { padding: 48px 24px 140px; }
+  h1 { font-size: 32px; }
+  .line .t { display: none; }
+  .line .add { left: -23px; width: 20px; height: 20px; top: 6px; }
+  h2 .grip { left: -21px; width: 18px; }
+  #player { width: calc(100% - 24px); }
+}
+</style>
+</head>
+<body>
+<nav id="minitoc" aria-label="목차"><div class="panel"></div><div class="dashes"></div></nav>
+<main><div class="page" id="doc"></div></main>
+<div id="drop"><span></span></div>
+<div id="toast"></div>
+<div id="player">
+  <button id="play" aria-label="재생"><svg viewBox="0 0 16 16"><path id="icon" d="M4 2.5v11l9-5.5z"/></svg></button>
+  <span id="time">0:00 / 0:00</span>
+  <input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="재생 위치">
+  <button id="speed" aria-label="재생 속도">1×</button>
+</div>
+<audio id="audio" src="/audio" preload="metadata"></audio>
+<script>
+const PLAY = "M4 2.5v11l9-5.5z", PAUSE = "M4 2.5h3v11H4zM9 2.5h3v11H9z";
+const GRIP = '<svg viewBox="0 0 10 16"><circle cx="3" cy="3.5" r="1.1"/><circle cx="7" cy="3.5" r="1.1"/><circle cx="3" cy="8" r="1.1"/><circle cx="7" cy="8" r="1.1"/><circle cx="3" cy="12.5" r="1.1"/><circle cx="7" cy="12.5" r="1.1"/></svg>';
+const PLUS = '<svg viewBox="0 0 16 16"><path d="M8 1.5v13M1.5 8h13"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg>';
+const ICON_TRASH = '<svg viewBox="0 0 20 20"><path d="M3.5 5.5h13M8 5.5V3.5h4v2M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5.5M11.5 8.5v5.5"/></svg>';
+const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
+const SENTENCE_END = /([.?!…]|[요다죠까네])$/;
+const SHORT = 12;
+const audio = document.getElementById("audio");
+const $ = (id) => document.getElementById(id);
+let showOriginal = false, editing = null, editField = "page";
+const correcting = new Set();
+let index, lines = [], lineSection = [], lineEls = [], sectionEls = [], current = -1, lastUserScroll = 0;
+
+const clock = (sec) => {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = String(sec % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+};
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const pageLabel = (sec) => (sec.last > sec.page ? `p.${sec.page}–${sec.last}` : `p.${sec.page}`);
+const baseName = (path) => path.split("/").pop().replace(/\.[^.]+$/, "");
+
+// 음성인식 구간은 문장 중간에서 끊기거나 여러 문장을 묶는다. 문장 단위로 다시 나누고, 구간 안의 시각은 글자 위치로 나눠 잡는다.
+function sentenceLines(segments) {
+  const pieces = [];
+  for (const seg of segments) {
+    const text = seg.text.trim();
+    if (!text) continue;
+    const per = (seg.end - seg.start) / text.length;
+    let pos = 0;
+    for (const part of text.split(/(?<=[.?!])\s+/)) {
+      const at = text.indexOf(part, pos);
+      pieces.push({ start: seg.start + at * per, end: seg.start + (at + part.length) * per, text: part });
+      pos = at + part.length;
+    }
+  }
+  const out = [];
+  for (const p of pieces) {
+    const last = out[out.length - 1];
+    const close = last && p.start - last.end < 1.5;
+    const unfinished = close && !SENTENCE_END.test(last.text) && last.text.length < 120;
+    const short = close && last.text.length + p.text.length < 60 &&
+      (last.text.length < SHORT || (p.text.length < SHORT && SENTENCE_END.test(p.text)));
+    if (unfinished || short) {
+      last.text += " " + p.text;
+      last.end = p.end;
+    } else out.push({ ...p });
+  }
+  return out;
+}
+
+function blocks() {
+  const sections = index.sections || [];
+  const out = [];
+  lineSection = lines.map((l) => sections.findIndex((s) => s.start <= l.start && l.start < s.end));
+  lines.forEach((line, i) => {
+    const k = lineSection[i];
+    const last = out[out.length - 1];
+    if (last && last.k === k) last.lines.push(i);
+    else out.push({ k, lines: [i] });
+  });
+  return out;
+}
+
+function render() {
+  const doc = $("doc");
+  doc.replaceChildren();
+  const dashes = document.querySelector("#minitoc .dashes"), panel = document.querySelector("#minitoc .panel");
+  dashes.replaceChildren();
+  panel.replaceChildren();
+  lineEls = []; sectionEls = []; current = -1;
+
+  const title = baseName(index.audio);
+  document.title = title;
+  doc.append(el("h1", null, title));
+  const covered = new Set((index.sections || []).flatMap((s) => Array.from({ length: (s.last || s.page) - s.page + 1 }, (_, i) => s.page + i))).size;
+  const end = index.segments.length ? index.segments[index.segments.length - 1].end : 0;
+  const meta = el("div", "meta", `${baseName(index.pdf)}.pdf · ${clock(end)} · ${index.pages.length}페이지 중 ${covered}페이지`);
+  if (Object.keys(index.corrections || {}).length) {
+    const toggle = el("button", null, showOriginal ? "· 교정본 보기" : "· 음성인식 원본 보기");
+    toggle.onclick = () => keepPosition(() => { showOriginal = !showOriginal; buildLines(); });
+    meta.append(toggle);
+  }
+  doc.append(meta);
+
+  const seen = {};
+  blocks().forEach((b, i) => {
+    const s = el("section");
+    const head = el("h2");
+    const sec = index.sections?.[b.k];
+    let label;
+    if (sec && editing === sec.start && editField === "page") {
+      s.id = `s${i}`;
+      head.append(pageInput(b.k), el("span", "hint", "페이지 번호 (예: 7, 7-13) · Enter 저장 · 지우면 제목 삭제"));
+      label = "…";
+    } else if (sec && editing === sec.start) {
+      s.id = `s${i}`;
+      head.append(el("span", "num", pageLabel(sec)), titleInput(b.k));
+      label = titleOf(sec);
+    } else if (sec) {
+      seen[sec.page] = (seen[sec.page] || 0) + 1;
+      s.id = seen[sec.page] === 1 ? `p${sec.page}` : `p${sec.page}-${seen[sec.page]}`;
+      const grip = el("span", "grip");
+      grip.innerHTML = GRIP;
+      const num = el("span", "num", pageLabel(sec)), name = el("span", "name", titleOf(sec));
+      num.title = "눌러서 페이지 번호 고치기";
+      name.title = "눌러서 제목 고치기";
+      num.onclick = () => startEdit(sec.start);
+      name.onclick = () => startEdit(sec.start, "title");
+      head.append(grip, num, name);
+      head.className = "drag";
+      head.dataset.k = b.k;
+      grip.title = "끌어서 이 페이지가 시작하는 문장을 옮기기";
+      label = titleOf(sec);
+    } else {
+      s.className = "outside";
+      s.id = `s${i}`;
+      head.append(el("span", null, "강의자료 밖"));
+      label = "강의자료 밖";
+    }
+    const startSec = lines[b.lines[0]].start, endSec = lines[b.lines[b.lines.length - 1]].end;
+    const span = el("button", "span", `${clock(startSec)} – ${clock(endSec)}`);
+    span.title = "여기부터 재생";
+    span.onclick = () => playFrom(startSec);
+    const sub = el("div", "sub");
+    sub.append(span);
+    const fix = sec && sec.page > 0 && fixButton(b.k);
+    if (fix) sub.append(fix);
+    s.append(head, sub);
+    for (const i of b.lines) {
+      const p = el("p", "line");
+      p.dataset.i = i;
+      const add = el("button", "add");
+      add.innerHTML = PLUS;
+      add.title = "이 문장부터 새 페이지 제목 추가";
+      add.onclick = () => addSection(i);
+      p.append(el("span", "t", clock(lines[i].start)), add, lines[i].text);
+      lineEls[i] = p;
+      s.append(p);
+    }
+    doc.append(s);
+    sectionEls.push({ el: s, start: startSec });
+
+    const a = el("a");
+    a.href = `#${s.id}`;
+    a.append(el("span", "num", sec?.page > 0 ? pageLabel(sec) : "–"), el("span", "name", label));
+    panel.append(a);
+    const dash = el("span");
+    dash.onclick = () => s.scrollIntoView();
+    dashes.append(dash);
+  });
+  if (!index.sections) doc.append(el("div", "meta", "아직 페이지 매칭 전입니다."));
+  update();
+  markViewed();
+}
+
+function buildLines() {
+  const fixed = showOriginal ? {} : index.corrections || {};
+  lines = sentenceLines(index.segments.map((seg, i) => ({ ...seg, text: fixed[i] ?? seg.text })));
+}
+
+const segmentsOf = (sec) => index.segments.flatMap((s, i) => (s.end > sec.start && s.start < sec.end ? [i] : []));
+
+function fixButton(k) {
+  const sec = index.sections[k];
+  const b = el("button", "fix");
+  if (correcting.has(sec.start)) {
+    b.textContent = "· Claude가 교정하는 중…";
+    b.classList.add("busy");
+  } else if (segmentsOf(sec).every((i) => index.corrections?.[i] != null)) {
+    return null;
+  } else {
+    b.textContent = "· 교정하지 못함 · 다시 시도";
+    b.classList.add("failed");
+    b.title = "구독 한도 등으로 교정하지 못한 문장이 있습니다. 누르면 남은 문장만 다시 교정합니다";
+    b.onclick = () => correctSection(k);
+  }
+  return b;
+}
+
+async function correctSection(k) {
+  const key = index.sections[k].start;
+  correcting.add(key);
+  keepPosition(() => {});
+  try {
+    const r = await fetch("/correct", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ section: k }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || r.status);
+    correcting.delete(key);
+    keepPosition(() => { index.corrections = data.corrections; showOriginal = false; buildLines(); });
+    toast("교정했습니다");
+  } catch (e) {
+    correcting.delete(key);
+    keepPosition(() => {});
+    toast(`교정하지 못했습니다: ${e.message}`);
+  }
+}
+
+// 다시 그리면 줄 높이가 바뀐다. 화면 맨 위에 보이던 시각이 그 자리에 남도록 스크롤을 맞춘다.
+function keepPosition(change) {
+  const top = lineEls.find((e) => e && e.getBoundingClientRect().bottom > 0);
+  const t = top ? lines[top.dataset.i].start : null, before = top?.getBoundingClientRect().top;
+  change();
+  render();
+  if (t == null) return;
+  const after = lineEls[Math.max(indexAt(t), 0)]?.getBoundingClientRect().top;
+  if (after != null) scrollBy(0, after - before);
+}
+
+function playFrom(sec) {
+  audio.currentTime = sec;
+  audio.play();
+}
+
+function indexAt(t) {
+  let lo = 0, hi = lines.length - 1, ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (lines[mid].start <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  return ans;
+}
+
+function update() {
+  const t = audio.currentTime;
+  $("time").textContent = `${clock(t)} / ${clock(audio.duration || 0)}`;
+  if (!seeking) $("seek").value = t;
+  const i = indexAt(t);
+  if (i !== current) {
+    lineEls[current]?.classList.remove("now");
+    current = i;
+    lineEls[i]?.classList.add("now");
+  }
+  follow(false);
+}
+
+// 목차 강조는 재생 위치가 아니라 지금 보고 있는 곳을 따른다: 화면 위쪽 3분의 1 지점을 지난 마지막 구간.
+function markViewed() {
+  const line = innerHeight / 3;
+  let s = 0;
+  sectionEls.forEach((sec, k) => { if (sec.el.getBoundingClientRect().top <= line) s = k; });
+  for (const list of [document.querySelector("#minitoc .panel").children, document.querySelector("#minitoc .dashes").children])
+    [...list].forEach((a, k) => a.classList.toggle("active", k === s));
+}
+let markPending = false;
+addEventListener("scroll", () => {
+  if (markPending) return;
+  markPending = true;
+  requestAnimationFrame(() => { markPending = false; markViewed(); });
+}, { passive: true });
+
+// 음악 앱 가사처럼: 재생을 누르면 지금 문장으로 가고, 직접 스크롤하면 잠깐 놔뒀다가 다시 따라간다.
+const FOLLOW_PAUSE = 3000;
+function follow(now) {
+  const e = lineEls[current];
+  if (!e || audio.paused || drag || editing != null) return;
+  if (!now && Date.now() - lastUserScroll < FOLLOW_PAUSE) return;
+  const r = e.getBoundingClientRect();
+  if (r.top < 80 || r.bottom > innerHeight - 120) e.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+let drag = null;
+const firstLine = (k) => lineSection.indexOf(k);
+const lastLine = (k) => lineSection.lastIndexOf(k);
+
+function dragTarget(y) {
+  let j = drag.lo;
+  while (j < drag.hi) {
+    const r = lineEls[j].getBoundingClientRect();
+    if (r.top + r.height / 2 > y) break;
+    j++;
+  }
+  return j;
+}
+
+function showDrop() {
+  const j = drag.target, r = lineEls[j].getBoundingClientRect(), page = $("doc").getBoundingClientRect();
+  const drop = $("drop");
+  drop.style.display = "block";
+  drop.style.top = `${r.top - 3}px`;
+  drop.style.left = `${page.left}px`;
+  drop.style.width = `${page.width}px`;
+  drop.firstChild.textContent = `${pageLabel(index.sections[drag.k])} 시작 ${clock(lines[j].start)}`;
+}
+
+function dragFrame() {
+  if (!drag) return;
+  if (!drag.moved) return requestAnimationFrame(dragFrame);
+  const edge = 90, bottom = innerHeight - 140;
+  if (drag.y < edge) scrollBy(0, -Math.ceil((edge - drag.y) / 4));
+  else if (drag.y > bottom) scrollBy(0, Math.ceil((drag.y - bottom) / 4));
+  drag.target = dragTarget(drag.y);
+  showDrop();
+  requestAnimationFrame(dragFrame);
+}
+
+$("doc").addEventListener("pointerdown", (ev) => {
+  const h = ev.target.closest(".grip")?.closest("h2.drag");
+  if (!h || ev.button !== 0) return;
+  ev.preventDefault();
+  const k = Number(h.dataset.k);
+  drag = { k, h, y: ev.clientY, startY: ev.clientY, moved: false, from: firstLine(k), lo: k > 0 ? firstLine(k - 1) + 1 : 0, hi: lastLine(k) };
+  drag.target = drag.from;
+  h.setPointerCapture(ev.pointerId);
+  requestAnimationFrame(dragFrame);
+});
+// 손잡이를 끌지 않고 누르기만 하면 메뉴를 연다. 몇 픽셀 움직여야 끌기로 본다.
+$("doc").addEventListener("pointermove", (ev) => {
+  if (!drag) return;
+  drag.y = ev.clientY;
+  if (!drag.moved && Math.abs(drag.y - drag.startY) > 4) {
+    drag.moved = true;
+    drag.h.classList.add("lifted");
+    document.body.classList.add("dragging");
+  }
+});
+$("doc").addEventListener("pointerup", () => finishDrag(true));
+$("doc").addEventListener("pointercancel", () => finishDrag(false));
+
+function finishDrag(apply) {
+  if (!drag) return;
+  const { k, h, target, from, moved } = drag;
+  h.classList.remove("lifted");
+  document.body.classList.remove("dragging");
+  $("drop").style.display = "none";
+  drag = null;
+  if (apply && !moved) return openMenu(k, h);
+  if (!apply || target === from) return;
+  const anchor = lineEls[target].getBoundingClientRect().top;
+  const sections = index.sections, s = sections[k], prev = sections[k - 1], old = s.start;
+  const t = Math.floor(lines[target].start * 10) / 10;
+  s.start = t;
+  if (prev && (prev.end === old || prev.end > t)) prev.end = t;
+  render();
+  const after = lineEls[target].getBoundingClientRect().top;
+  scrollBy(0, after - anchor);
+  save();
+}
+
+// 교수가 앞 페이지로 돌아갔다 오는 구간은 매칭이 무시한다. 사용자가 그 자리에 제목을 직접 넣는다.
+function addSection(i) {
+  if (editing != null) return;
+  index.sections ??= [];
+  const sections = index.sections, t = Math.floor(lines[i].start * 10) / 10, k = lineSection[i];
+  if (k >= 0 && sections[k].start >= t) return startEdit(sections[k].start);
+  let at, end;
+  if (k >= 0) {
+    at = k + 1;
+    end = sections[k].end;
+    sections[k].end = t;
+  } else {
+    at = sections.findIndex((s) => s.start > t);
+    if (at < 0) at = sections.length;
+    end = sections[at]?.start ?? index.segments[index.segments.length - 1].end;
+  }
+  sections.splice(at, 0, { page: 0, start: t, end, last: 0, isNew: true });
+  startEdit(t);
+}
+
+function startEdit(start, field = "page") {
+  editing = start;
+  editField = field;
+  keepPosition(() => {});
+  const input = document.querySelector("h2 input");
+  input?.focus();
+  input?.select();
+}
+
+const pdfTitle = (sec) => index.pages[sec.page - 1]?.title || `${sec.page}페이지`;
+const titleOf = (sec) => sec.title || pdfTitle(sec);
+
+function titleInput(k) {
+  const sec = index.sections[k];
+  const input = el("input", "title");
+  input.value = titleOf(sec);
+  input.placeholder = pdfTitle(sec);
+  let done = false;
+  const finish = (keep) => {
+    if (done) return;
+    done = true;
+    if (keep) {
+      const value = input.value.trim();
+      if (value && value !== pdfTitle(sec)) sec.title = value;
+      else delete sec.title;
+    }
+    editing = null;
+    keepPosition(() => {});
+    if (keep) save();
+  };
+  input.onkeydown = (ev) => {
+    if (ev.isComposing) return;
+    if (ev.key === "Enter") finish(true);
+    else if (ev.key === "Escape") finish(false);
+  };
+  input.onblur = () => finish(true);
+  return input;
+}
+
+function pageInput(k) {
+  const sec = index.sections[k];
+  const input = el("input");
+  input.placeholder = "페이지";
+  input.value = sec.page > 0 ? (sec.last > sec.page ? `${sec.page}-${sec.last}` : String(sec.page)) : "";
+  let done = false;
+  const finish = (keep, blurred) => {
+    if (done) return;
+    if (keep && !commitPage(k, input.value)) {
+      if (!blurred) return input.focus();
+      keep = false;
+    }
+    if (!keep && sec.isNew) removeSection(k);
+    done = true;
+    editing = null;
+    keepPosition(() => {});
+    if (keep) save();
+  };
+  input.onkeydown = (ev) => {
+    if (ev.isComposing) return;
+    if (ev.key === "Enter") finish(true);
+    else if (ev.key === "Escape") finish(false);
+  };
+  input.onblur = () => finish(input.value.trim() !== "" || !sec.isNew, true);
+  return input;
+}
+
+function commitPage(k, value) {
+  const sec = index.sections[k], n = index.pages.length;
+  if (!value.trim()) {
+    removeSection(k);
+    return true;
+  }
+  const m = value.match(/^\s*(\d+)\s*(?:[-–~]\s*(\d+))?\s*$/);
+  const page = m && Number(m[1]), last = m && Number(m[2] || m[1]);
+  if (!m || page < 1 || last < page || last > n) {
+    toast(`1~${n} 사이 페이지 번호를 넣어 주세요`);
+    return false;
+  }
+  Object.assign(sec, { page, last });
+  delete sec.isNew;
+  return true;
+}
+
+function openMenu(k, h) {
+  closeMenu();
+  const r = h.querySelector(".grip").getBoundingClientRect();
+  const menu = el("div");
+  menu.id = "menu";
+  menu.style.left = `${r.left + scrollX}px`;
+  menu.style.top = `${r.bottom + scrollY + 4}px`;
+  const dup = el("button"), del = el("button", "danger");
+  dup.innerHTML = `${ICON_COPY}<span>복제</span>`;
+  del.innerHTML = `${ICON_TRASH}<span>삭제</span>`;
+  dup.onclick = () => { closeMenu(); duplicateSection(k); };
+  del.onclick = () => {
+    closeMenu();
+    keepPosition(() => removeSection(k));
+    save("제목을 삭제했습니다");
+  };
+  menu.append(dup, del);
+  document.body.append(menu);
+}
+
+function closeMenu() {
+  $("menu")?.remove();
+}
+document.addEventListener("pointerdown", (ev) => { if (!ev.target.closest("#menu")) closeMenu(); }, true);
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeMenu(); });
+
+// 같은 페이지로 다시 돌아온 구간을 표시하려고 쓴다. 둘째 문장에 만들어 두고 사용자가 끌어서 옮긴다.
+function duplicateSection(k) {
+  const sec = index.sections[k], first = firstLine(k);
+  if (lastLine(k) <= first) return toast("문장이 하나뿐이라 복제할 수 없습니다");
+  const t = Math.floor(lines[first + 1].start * 10) / 10;
+  const copy = { ...sec, start: t };
+  sec.end = t;
+  keepPosition(() => index.sections.splice(k + 1, 0, copy));
+  save("복제했습니다. ⋮⋮를 끌어 옮기세요");
+}
+
+function removeSection(k) {
+  const sections = index.sections, [sec] = sections.splice(k, 1), prev = sections[k - 1];
+  if (prev && prev.end === sec.start) prev.end = sec.end;
+}
+
+async function save(message = "페이지 경계를 저장했습니다") {
+  try {
+    const r = await fetch("/sections", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(index.sections),
+    });
+    if (!r.ok) throw new Error(r.status);
+    toast(message);
+  } catch (e) {
+    toast(`저장하지 못했습니다 (${e.message})`);
+  }
+}
+
+let toastTimer;
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+let seeking = false;
+$("seek").addEventListener("input", () => { seeking = true; $("time").textContent = `${clock($("seek").value)} / ${clock(audio.duration || 0)}`; });
+$("seek").addEventListener("change", () => { audio.currentTime = Number($("seek").value); seeking = false; });
+$("play").onclick = () => (audio.paused ? audio.play() : audio.pause());
+$("speed").onclick = () => {
+  const next = SPEEDS[(SPEEDS.indexOf(audio.playbackRate) + 1) % SPEEDS.length];
+  audio.playbackRate = next;
+  $("speed").textContent = `${next}×`;
+};
+audio.addEventListener("loadedmetadata", () => { $("seek").max = audio.duration; update(); });
+audio.addEventListener("timeupdate", update);
+audio.addEventListener("play", () => { $("icon").setAttribute("d", PAUSE); $("play").ariaLabel = "일시정지"; follow(true); });
+audio.addEventListener("pause", () => { $("icon").setAttribute("d", PLAY); $("play").ariaLabel = "재생"; });
+document.addEventListener("click", (ev) => {
+  const line = ev.target.closest(".line");
+  if (line && !ev.target.closest(".add")) playFrom(lines[line.dataset.i].start);
+});
+for (const type of ["wheel", "touchmove"]) addEventListener(type, () => (lastUserScroll = Date.now()), { passive: true });
+addEventListener("keydown", (ev) => {
+  if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].includes(ev.key)) lastUserScroll = Date.now();
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.target.closest("input, textarea, button") || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (ev.code === "Space") { ev.preventDefault(); audio.paused ? audio.play() : audio.pause(); }
+  else if (ev.key === "ArrowLeft") audio.currentTime -= 5;
+  else if (ev.key === "ArrowRight") audio.currentTime += 5;
+});
+
+fetch("/index.json")
+  .then((r) => r.json())
+  .then((data) => {
+    index = data;
+    buildLines();
+    render();
+    if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  })
+  .catch((e) => $("doc").append(el("div", null, `index.json을 읽지 못했습니다: ${e}`)));
+</script>
+</body>
+</html>
